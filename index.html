@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>BioAuth — Biometric Authentication</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg:        #080c10;
+    --panel:     #0d1219;
+    --border:    #1a2430;
+    --accent:    #00e5ff;
+    --accent2:   #7c3aed;
+    --success:   #00ff88;
+    --danger:    #ff3366;
+    --warn:      #ffaa00;
+    --text:      #c8d8e8;
+    --muted:     #4a6070;
+    --glow:      0 0 20px rgba(0,229,255,0.25);
+    --glow-s:    0 0 12px rgba(0,229,255,0.15);
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrap {
+    position: relative; z-index: 1;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+  }
+
+  /* Header */
+  header {
+    display: flex; align-items: center; gap: 16px;
+    margin-bottom: 48px;
+    animation: fadeDown 0.6s ease both;
+  }
+  .logo-icon {
+    width: 48px; height: 48px;
+    border: 2px solid var(--accent);
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+    box-shadow: var(--glow);
+    flex-shrink: 0;
+  }
+  .logo-text { line-height: 1.1; }
+  .logo-text h1 { font-size: 22px; font-weight: 800; letter-spacing: 2px; color: #fff; }
+  .logo-text span { font-family: 'Space Mono', monospace; font-size: 11px; color: var(--accent); letter-spacing: 3px; }
+
+  /* Tabs */
+  .tabs {
+    display: flex; gap: 4px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 6px;
+    margin-bottom: 32px;
+    animation: fadeDown 0.6s 0.1s ease both;
+  }
+  .tab-btn {
+    flex: 1; padding: 12px 8px;
+    border: none; border-radius: 8px;
+    background: transparent; color: var(--muted);
+    font-family: 'Syne', sans-serif;
+    font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: all 0.25s;
+    letter-spacing: 0.5px;
+  }
+  .tab-btn.active {
+    background: linear-gradient(135deg, var(--accent2), #5b21b6);
+    color: #fff;
+    box-shadow: 0 4px 16px rgba(124,58,237,0.4);
+  }
+  .tab-btn:hover:not(.active) { color: var(--text); background: var(--border); }
+
+  /* Panels */
+  .tab-panel { display: none; animation: fadeUp 0.4s ease both; }
+  .tab-panel.active { display: block; }
+
+  /* Card */
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    margin-bottom: 20px;
+  }
+  .card-title {
+    font-size: 13px; font-weight: 700;
+    letter-spacing: 2px; color: var(--accent);
+    text-transform: uppercase; margin-bottom: 20px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .card-title::before {
+    content: ''; display: inline-block;
+    width: 3px; height: 16px;
+    background: var(--accent); border-radius: 2px;
+  }
+
+  /* Input */
+  .field { margin-bottom: 16px; }
+  .field label {
+    display: block; font-size: 11px; font-weight: 700;
+    letter-spacing: 1.5px; color: var(--muted);
+    text-transform: uppercase; margin-bottom: 8px;
+  }
+  .field input {
+    width: 100%;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+    color: #fff; font-family: 'Space Mono', monospace; font-size: 14px;
+    outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .field input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(0,229,255,0.1);
+  }
+
+  /* Camera */
+  .cam-wrap {
+    position: relative;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #000;
+    aspect-ratio: 4/3;
+    max-width: 360px;
+    border: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+  .cam-wrap video, .cam-wrap canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cam-overlay {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column; gap: 8px;
+    background: rgba(8,12,16,0.85);
+    color: var(--muted); font-family: 'Space Mono', monospace; font-size: 12px;
+    pointer-events: none;
+  }
+  .cam-overlay.hidden { display: none; }
+  .cam-face-guide {
+    position: absolute; inset: 0; pointer-events: none;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .cam-face-guide .oval {
+    width: 140px; height: 180px;
+    border: 2px dashed rgba(0,229,255,0.4);
+    border-radius: 50%;
+  }
+  .scan-line {
+    position: absolute; left: 10%; right: 10%;
+    height: 2px; background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    animation: scanLine 2s ease-in-out infinite;
+  }
+
+  /* Voice recorder */
+  .voice-btn {
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    background: transparent;
+    color: var(--accent);
+    font-size: 28px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+    margin: 0 auto 16px;
+    box-shadow: var(--glow-s);
+  }
+  .voice-btn.recording {
+    background: rgba(255,51,102,0.15);
+    border-color: var(--danger);
+    color: var(--danger);
+    box-shadow: 0 0 24px rgba(255,51,102,0.4);
+    animation: pulse 1s ease-in-out infinite;
+  }
+  .voice-btn:hover:not(.recording) { background: rgba(0,229,255,0.1); transform: scale(1.05); }
+
+  .waveform {
+    height: 50px; background: rgba(0,229,255,0.05);
+    border-radius: 8px; display: flex; align-items: center;
+    justify-content: center; gap: 3px; padding: 8px;
+    margin-bottom: 12px; overflow: hidden;
+  }
+  .waveform .bar {
+    width: 3px; background: var(--accent);
+    border-radius: 2px; opacity: 0.3;
+    transition: height 0.05s, opacity 0.05s;
+  }
+
+  /* Clips list */
+  .clips-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+  .clip-item {
+    display: flex; align-items: center; justify-content: space-between;
+    background: rgba(0,229,255,0.06); border: 1px solid rgba(0,229,255,0.15);
+    border-radius: 8px; padding: 10px 14px;
+    font-family: 'Space Mono', monospace; font-size: 12px;
+  }
+  .clip-item .remove {
+    background: none; border: none; color: var(--danger); cursor: pointer; font-size: 14px;
+  }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 12px 24px; border-radius: 10px;
+    border: none; cursor: pointer;
+    font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 700;
+    letter-spacing: 0.5px; transition: all 0.2s;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent2), #5b21b6);
+    color: #fff;
+    box-shadow: 0 4px 16px rgba(124,58,237,0.35);
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(124,58,237,0.5); }
+  .btn-accent {
+    background: transparent; border: 1.5px solid var(--accent);
+    color: var(--accent);
+  }
+  .btn-accent:hover { background: rgba(0,229,255,0.1); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; }
+  .btn-full { width: 100%; }
+
+  /* Grid layout */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 640px) { .two-col { grid-template-columns: 1fr; } }
+
+  /* Status / result */
+  .status-bar {
+    padding: 12px 16px; border-radius: 10px;
+    font-family: 'Space Mono', monospace; font-size: 12px;
+    margin-top: 12px; line-height: 1.5;
+    border: 1px solid var(--border);
+    background: rgba(255,255,255,0.03);
+    min-height: 48px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .status-bar.success { border-color: var(--success); background: rgba(0,255,136,0.07); color: var(--success); }
+  .status-bar.error   { border-color: var(--danger);  background: rgba(255,51,102,0.07);  color: var(--danger); }
+  .status-bar.info    { border-color: var(--accent);  background: rgba(0,229,255,0.07);  color: var(--accent); }
+  .status-bar.warn    { border-color: var(--warn);    background: rgba(255,170,0,0.07);  color: var(--warn); }
+
+  /* Auth result overlay */
+  .auth-result {
+    display: none;
+    position: fixed; inset: 0;
+    z-index: 100;
+    align-items: center; justify-content: center;
+    background: rgba(8,12,16,0.92);
+    backdrop-filter: blur(12px);
+    animation: fadeIn 0.3s ease;
+  }
+  .auth-result.show { display: flex; }
+  .result-card {
+    background: var(--panel);
+    border-radius: 20px;
+    padding: 40px 36px;
+    text-align: center;
+    max-width: 420px; width: 90%;
+    border: 1px solid var(--border);
+    animation: scaleIn 0.4s cubic-bezier(0.34,1.56,0.64,1) both;
+  }
+  .result-icon {
+    font-size: 64px; margin-bottom: 16px;
+    filter: drop-shadow(0 0 20px currentColor);
+  }
+  .result-title { font-size: 28px; font-weight: 800; margin-bottom: 8px; }
+  .result-sub   { font-family: 'Space Mono', monospace; font-size: 12px; color: var(--muted); margin-bottom: 24px; line-height: 1.6; }
+  .result-scores {
+    display: grid; grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px; margin-bottom: 24px;
+  }
+  .score-chip {
+    background: rgba(255,255,255,0.04);
+    border-radius: 10px; padding: 12px 8px;
+    border: 1px solid var(--border);
+  }
+  .score-chip .val { font-size: 20px; font-weight: 800; margin-bottom: 4px; }
+  .score-chip .lbl { font-family: 'Space Mono', monospace; font-size: 10px; color: var(--muted); letter-spacing: 1px; }
+
+  /* Progress ring */
+  .progress-ring { position: relative; display: inline-block; margin-bottom: 8px; }
+  .progress-ring svg { transform: rotate(-90deg); }
+  .progress-ring .track { stroke: var(--border); fill: none; }
+  .progress-ring .fill  { fill: none; stroke-linecap: round; transition: stroke-dashoffset 1s ease; }
+  .progress-ring .label {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700;
+  }
+
+  /* Enrolled users */
+  .user-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .user-chip {
+    background: rgba(124,58,237,0.15); border: 1px solid rgba(124,58,237,0.4);
+    border-radius: 20px; padding: 6px 14px;
+    font-family: 'Space Mono', monospace; font-size: 12px; color: var(--text);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .user-chip::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--success); }
+
+  /* Animations */
+  @keyframes fadeDown  { from { opacity:0; transform: translateY(-16px); } to { opacity:1; transform: none; } }
+  @keyframes fadeUp    { from { opacity:0; transform: translateY(12px);  } to { opacity:1; transform: none; } }
+  @keyframes fadeIn    { from { opacity:0; } to { opacity:1; } }
+  @keyframes scaleIn   { from { opacity:0; transform: scale(0.85); } to { opacity:1; transform: scale(1); } }
+  @keyframes pulse     { 0%,100% { box-shadow: 0 0 16px rgba(255,51,102,0.4); } 50% { box-shadow: 0 0 32px rgba(255,51,102,0.7); } }
+  @keyframes scanLine  { 0%,100% { top: 15%; } 50% { top: 75%; } }
+  @keyframes ripple    { 0% { transform: scale(0.8); opacity:1; } 100% { transform: scale(2.2); opacity:0; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo-icon">🔐</div>
+    <div class="logo-text">
+      <h1>BIOAUTH</h1>
+      <span>BIOMETRIC SECURITY PORTAL</span>
+    </div>
+    <div style="margin-left:auto;" id="statusDot" title="Checking backend…">
+      <span style="font-family:'Space Mono',monospace;font-size:11px;color:var(--muted)">● CONNECTING</span>
+    </div>
+  </header>
+
+  <!-- Enrolled users strip -->
+  <div class="card" style="margin-bottom:24px;animation:fadeDown 0.6s 0.15s ease both">
+    <div class="card-title">Enrolled Users</div>
+    <div class="user-chips" id="enrolledList">
+      <span style="font-family:'Space Mono',monospace;font-size:12px;color:var(--muted)">Loading…</span>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('authenticate')">🔓 Authenticate</button>
+    <button class="tab-btn" onclick="switchTab('enroll')">➕ Enroll New User</button>
+  </div>
+
+  <!-- ═══════════════════════════════ AUTHENTICATE ═══════════════════════════ -->
+  <div class="tab-panel active" id="tab-authenticate">
+    <div class="two-col">
+      <!-- Face -->
+      <div class="card">
+        <div class="card-title">📷 Face Scan</div>
+        <div class="cam-wrap" id="authCamWrap">
+          <video id="authVideo" autoplay muted playsinline></video>
+          <div class="cam-overlay" id="authCamOverlay">
+            <span style="font-size:28px">📷</span>
+            <span>Camera off</span>
+          </div>
+          <div class="cam-face-guide" id="authFaceGuide" style="display:none">
+            <div class="oval"></div>
+            <div class="scan-line"></div>
+          </div>
+        </div>
+        <button class="btn btn-accent btn-full" id="authCamBtn" onclick="toggleAuthCam()">Start Camera</button>
+        <div class="status-bar" id="authFaceStatus">Waiting for camera…</div>
+      </div>
+
+      <!-- Voice -->
+      <div class="card">
+        <div class="card-title">🎙️ Voice Print</div>
+        <div style="text-align:center;margin:12px 0 8px">
+          <button class="voice-btn" id="authVoiceBtn" onclick="toggleAuthVoice()">🎙️</button>
+          <div style="font-family:'Space Mono',monospace;font-size:11px;color:var(--muted);margin-bottom:12px">
+            Say your name or passphrase
+          </div>
+        </div>
+        <div class="waveform" id="authWaveform">
+          <!-- bars injected by JS -->
+        </div>
+        <div class="status-bar" id="authVoiceStatus">Press mic to record</div>
+
+        <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
+          <div class="card-title" style="font-size:11px;margin-bottom:12px">Captured Samples</div>
+          <div style="font-family:'Space Mono',monospace;font-size:12px;color:var(--muted)" id="authVoiceReady">
+            No voice recorded yet
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Authenticate button -->
+    <div style="text-align:center;margin-top:8px">
+      <button class="btn btn-primary" id="authSubmitBtn" onclick="submitAuthentication()" disabled>
+        🔓 Authenticate Now
+      </button>
+    </div>
+    <div class="status-bar" id="authMainStatus" style="margin-top:16px">
+      Capture face + voice to authenticate
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════ ENROLL ════════════════════════════════ -->
+  <div class="tab-panel" id="tab-enroll">
+    <div class="card">
+      <div class="card-title">👤 User Details</div>
+      <div class="field">
+        <label>Full Name</label>
+        <input type="text" id="enrollName" placeholder="e.g. alice" oninput="onNameChange()"/>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <!-- Face enroll -->
+      <div class="card">
+        <div class="card-title">📸 Capture Face</div>
+        <div class="cam-wrap" id="enrollCamWrap">
+          <video id="enrollVideo" autoplay muted playsinline></video>
+          <div class="cam-overlay" id="enrollCamOverlay">
+            <span style="font-size:28px">📸</span>
+            <span>Camera off</span>
+          </div>
+          <div class="cam-face-guide" id="enrollFaceGuide" style="display:none">
+            <div class="oval"></div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+          <button class="btn btn-accent" style="flex:1" id="enrollCamBtn" onclick="toggleEnrollCam()">Start Camera</button>
+          <button class="btn btn-accent" style="flex:1" id="captureFaceBtn" onclick="captureEnrollFace()" disabled>📸 Capture</button>
+        </div>
+        <div class="status-bar" id="enrollFaceStatus">Start camera, then capture face</div>
+        <div id="faceCaptureCount" style="font-family:'Space Mono',monospace;font-size:11px;color:var(--muted);margin-top:8px"></div>
+      </div>
+
+      <!-- Voice enroll -->
+      <div class="card">
+        <div class="card-title">🎙️ Record Voice Samples</div>
+        <div style="text-align:center;margin:12px 0 8px">
+          <button class="voice-btn" id="enrollVoiceBtn" onclick="toggleEnrollVoice()">🎙️</button>
+          <div style="font-family:'Space Mono',monospace;font-size:11px;color:var(--muted);margin-bottom:12px">
+            Speak your name / passphrase (3× recommended)
+          </div>
+        </div>
+        <div class="waveform" id="enrollWaveform"></div>
+        <div class="clips-list" id="enrollClipsList"></div>
+        <div class="status-bar" id="enrollVoiceStatus">Record at least 1 voice sample</div>
+      </div>
+    </div>
+
+    <div style="text-align:center;margin-top:8px">
+      <button class="btn btn-primary" id="enrollSubmitBtn" onclick="submitEnroll()" disabled>
+        ➕ Enroll User
+      </button>
+    </div>
+    <div class="status-bar" id="enrollMainStatus" style="margin-top:16px">
+      Enter name, capture face & voice to enroll
+    </div>
+  </div>
+</div>
+
+<!-- Auth result overlay -->
+<div class="auth-result" id="authResult">
+  <div class="result-card">
+    <div class="result-icon" id="resIcon">🔓</div>
+    <div class="result-title" id="resTitle">Authenticated</div>
+    <div class="result-sub" id="resSub">Identity verified</div>
+    <div class="result-scores" id="resScores"></div>
+    <button class="btn btn-primary btn-full" id="resContinueBtn" onclick="closeResult()">Continue →</button>
+  </div>
+</div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+const API = '/api';
+let authStream = null, enrollStream = null;
+let authVoiceBlob = null;
+let authFaceCapture = null;
+let enrollFaceCount = 0;
+let enrollFaceName  = null;
+let enrollVoiceClips = [];   // array of blobs
+let enrollMediaRec = null;
+let authMediaRec   = null;
+let authRecording  = false;
+let enrollRecording = false;
+let analyserCtx     = null;
+let analyserNode    = null;
+let animFrameId     = null;
+let authResult      = null;  // last auth result
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+window.onload = async () => {
+  initWaveform('authWaveform', 36);
+  initWaveform('enrollWaveform', 36);
+  await refreshStatus();
+};
+
+function initWaveform(id, count) {
+  const w = document.getElementById(id);
+  w.innerHTML = Array.from({length: count},
+    () => `<div class="bar" style="height:4px"></div>`).join('');
+}
+
+async function refreshStatus() {
+  try {
+    const r = await fetch(`${API}/status`);
+    const d = await r.json();
+    document.getElementById('statusDot').innerHTML =
+      `<span style="font-family:'Space Mono',monospace;font-size:11px;color:var(--success)">● ONLINE</span>`;
+    renderEnrolledUsers(d.enrolled_users);
+  } catch {
+    document.getElementById('statusDot').innerHTML =
+      `<span style="font-family:'Space Mono',monospace;font-size:11px;color:var(--danger)">● OFFLINE</span>`;
+    document.getElementById('enrolledList').innerHTML =
+      `<span style="font-family:'Space Mono',monospace;font-size:12px;color:var(--danger)">Backend not reachable — run app.py</span>`;
+  }
+}
+
+function renderEnrolledUsers(users) {
+  const el = document.getElementById('enrolledList');
+  if (!users || users.length === 0) {
+    el.innerHTML = `<span style="font-family:'Space Mono',monospace;font-size:12px;color:var(--muted)">No users enrolled yet — go to Enroll tab</span>`;
+    return;
+  }
+  el.innerHTML = users.map(u =>
+    `<div class="user-chip">${u}</div>`).join('');
+}
+
+// ── Tabs ──────────────────────────────────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab-btn').forEach((b,i) => {
+    b.classList.toggle('active', ['authenticate','enroll'][i] === name);
+  });
+  document.querySelectorAll('.tab-panel').forEach(p => {
+    p.classList.toggle('active', p.id === `tab-${name}`);
+  });
+}
+
+// ── Camera helpers ────────────────────────────────────────────────────────────
+async function startCam(videoId) {
+  return navigator.mediaDevices.getUserMedia({ video: { width:640, height:480, facingMode:'user' }, audio:false });
+}
+
+async function toggleAuthCam() {
+  if (authStream) {
+    authStream.getTracks().forEach(t => t.stop());
+    authStream = null;
+    document.getElementById('authCamOverlay').classList.remove('hidden');
+    document.getElementById('authFaceGuide').style.display = 'none';
+    document.getElementById('authCamBtn').textContent = 'Start Camera';
+    setStatus('authFaceStatus', 'Camera off');
+    authFaceCapture = null;
+    updateAuthBtn();
+    return;
+  }
+  try {
+    authStream = await startCam('authVideo');
+    document.getElementById('authVideo').srcObject = authStream;
+    document.getElementById('authCamOverlay').classList.add('hidden');
+    document.getElementById('authFaceGuide').style.display = 'flex';
+    document.getElementById('authCamBtn').textContent = '📷 Capture Face';
+    document.getElementById('authCamBtn').onclick = captureAuthFace;
+    setStatus('authFaceStatus', 'Position face in oval, then click Capture', 'info');
+  } catch (e) {
+    setStatus('authFaceStatus', 'Camera access denied', 'error');
+  }
+}
+
+function captureAuthFace() {
+  const video  = document.getElementById('authVideo');
+  const canvas = document.createElement('canvas');
+  canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+  authFaceCapture = canvas.toDataURL('image/jpeg', 0.85);
+  setStatus('authFaceStatus', '✓ Face captured', 'success');
+  document.getElementById('authCamBtn').textContent = '🔄 Recapture';
+  updateAuthBtn();
+}
+
+async function toggleEnrollCam() {
+  if (enrollStream) {
+    enrollStream.getTracks().forEach(t => t.stop());
+    enrollStream = null;
+    document.getElementById('enrollCamOverlay').classList.remove('hidden');
+    document.getElementById('enrollFaceGuide').style.display = 'none';
+    document.getElementById('enrollCamBtn').textContent = 'Start Camera';
+    document.getElementById('captureFaceBtn').disabled = true;
+    return;
+  }
+  try {
+    enrollStream = await startCam('enrollVideo');
+    document.getElementById('enrollVideo').srcObject = enrollStream;
+    document.getElementById('enrollCamOverlay').classList.add('hidden');
+    document.getElementById('enrollFaceGuide').style.display = 'flex';
+    document.getElementById('enrollCamBtn').textContent = '■ Stop Camera';
+    document.getElementById('captureFaceBtn').disabled = false;
+    setStatus('enrollFaceStatus', 'Face in oval, click Capture', 'info');
+  } catch (e) {
+    setStatus('enrollFaceStatus', 'Camera access denied', 'error');
+  }
+}
+
+function captureEnrollFace() {
+  const name = document.getElementById('enrollName').value.trim();
+  if (!name) { setStatus('enrollFaceStatus', 'Enter name first', 'error'); return; }
+
+  const video  = document.getElementById('enrollVideo');
+  const canvas = document.createElement('canvas');
+  canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+  const imgData = canvas.toDataURL('image/jpeg', 0.85);
+
+  // Send to server
+  setStatus('enrollFaceStatus', 'Uploading…', 'info');
+  fetch(`${API}/enroll/face`, {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ name, image: imgData })
+  }).then(r => r.json()).then(d => {
+    if (d.success) {
+      enrollFaceCount++;
+      enrollFaceName = name;
+      document.getElementById('faceCaptureCount').textContent = `✓ ${enrollFaceCount} face photo(s) saved`;
+      setStatus('enrollFaceStatus', d.message, 'success');
+      checkEnrollReady();
+    } else {
+      setStatus('enrollFaceStatus', d.error, 'error');
+    }
+  }).catch(() => setStatus('enrollFaceStatus', 'Network error', 'error'));
+}
+
+// ── Voice helpers ─────────────────────────────────────────────────────────────
+function startWaveformAnim(analyser, waveformId) {
+  const bars = document.querySelectorAll(`#${waveformId} .bar`);
+  const data = new Uint8Array(analyser.frequencyBinCount);
+  function draw() {
+    analyser.getByteFrequencyData(data);
+    bars.forEach((b, i) => {
+      const v = data[Math.floor(i * data.length / bars.length)] / 255;
+      b.style.height = `${4 + v * 38}px`;
+      b.style.opacity = 0.3 + v * 0.7;
+    });
+    animFrameId = requestAnimationFrame(draw);
+  }
+  draw();
+}
+
+function stopWaveformAnim(waveformId) {
+  cancelAnimationFrame(animFrameId);
+  document.querySelectorAll(`#${waveformId} .bar`).forEach(b => {
+    b.style.height = '4px'; b.style.opacity = '0.3';
+  });
+}
+
+async function toggleAuthVoice() {
+  if (authRecording) {
+    authMediaRec.stop();
+    authRecording = false;
+    document.getElementById('authVoiceBtn').classList.remove('recording');
+    document.getElementById('authVoiceBtn').textContent = '🎙️';
+    stopWaveformAnim('authWaveform');
+    return;
+  }
+  try {
+    const stream  = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const audioCtx= new (window.AudioContext || window.webkitAudioContext)();
+    analyserNode  = audioCtx.createAnalyser();
+    audioCtx.createMediaStreamSource(stream).connect(analyserNode);
+
+    authMediaRec = new MediaRecorder(stream);
+    const chunks = [];
+    authMediaRec.ondataavailable = e => chunks.push(e.data);
+    authMediaRec.onstop = async () => {
+      stream.getTracks().forEach(t=>t.stop());
+      audioCtx.close();
+      authVoiceBlob = new Blob(chunks, { type: 'audio/wav' });
+      setStatus('authVoiceStatus', '✓ Voice recorded', 'success');
+      document.getElementById('authVoiceReady').innerHTML =
+        `<span style="color:var(--success)">✓ Voice sample ready</span>`;
+      updateAuthBtn();
+    };
+    authMediaRec.start();
+    authRecording = true;
+    document.getElementById('authVoiceBtn').classList.add('recording');
+    document.getElementById('authVoiceBtn').textContent = '⏹';
+    setStatus('authVoiceStatus', '🔴 Recording… click to stop', 'warn');
+    startWaveformAnim(analyserNode, 'authWaveform');
+  } catch (e) {
+    setStatus('authVoiceStatus', 'Mic access denied', 'error');
+  }
+}
+
+async function toggleEnrollVoice() {
+  if (enrollRecording) {
+    enrollMediaRec.stop();
+    enrollRecording = false;
+    document.getElementById('enrollVoiceBtn').classList.remove('recording');
+    document.getElementById('enrollVoiceBtn').textContent = '🎙️';
+    stopWaveformAnim('enrollWaveform');
+    return;
+  }
+  try {
+    const stream   = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const analyser = audioCtx.createAnalyser();
+    audioCtx.createMediaStreamSource(stream).connect(analyser);
+
+    enrollMediaRec = new MediaRecorder(stream);
+    const chunks   = [];
+    enrollMediaRec.ondataavailable = e => chunks.push(e.data);
+    enrollMediaRec.onstop = () => {
+      stream.getTracks().forEach(t=>t.stop());
+      audioCtx.close();
+      const blob = new Blob(chunks, { type: 'audio/wav' });
+      enrollVoiceClips.push(blob);
+      renderEnrollClips();
+      setStatus('enrollVoiceStatus', `✓ ${enrollVoiceClips.length} clip(s) recorded`, 'success');
+      checkEnrollReady();
+    };
+    enrollMediaRec.start();
+    enrollRecording = true;
+    document.getElementById('enrollVoiceBtn').classList.add('recording');
+    document.getElementById('enrollVoiceBtn').textContent = '⏹';
+    setStatus('enrollVoiceStatus', '🔴 Recording… click to stop', 'warn');
+    startWaveformAnim(analyser, 'enrollWaveform');
+  } catch (e) {
+    setStatus('enrollVoiceStatus', 'Mic access denied', 'error');
+  }
+}
+
+function renderEnrollClips() {
+  const el = document.getElementById('enrollClipsList');
+  el.innerHTML = enrollVoiceClips.map((_, i) =>
+    `<div class="clip-item">
+      <span>🎙 Clip ${i+1}</span>
+      <button class="remove" onclick="removeClip(${i})">✕</button>
+    </div>`).join('');
+}
+
+function removeClip(i) {
+  enrollVoiceClips.splice(i, 1);
+  renderEnrollClips();
+  checkEnrollReady();
+}
+
+// ── Submit ────────────────────────────────────────────────────────────────────
+function updateAuthBtn() {
+  document.getElementById('authSubmitBtn').disabled = !(authFaceCapture && authVoiceBlob);
+}
+
+function checkEnrollReady() {
+  const name = document.getElementById('enrollName').value.trim();
+  document.getElementById('enrollSubmitBtn').disabled =
+    !(name && enrollFaceName === name && enrollFaceCount > 0 && enrollVoiceClips.length > 0);
+}
+
+function onNameChange() {
+  enrollFaceCount = 0;
+  enrollFaceName  = null;
+  document.getElementById('faceCaptureCount').textContent = '';
+  checkEnrollReady();
+}
+
+async function submitAuthentication() {
+  const btn = document.getElementById('authSubmitBtn');
+  btn.disabled = true; btn.textContent = '⏳ Authenticating…';
+  setStatus('authMainStatus', 'Sending to server…', 'info');
+
+  const audioBuf = await authVoiceBlob.arrayBuffer();
+  const audioB64 = btoa(String.fromCharCode(...new Uint8Array(audioBuf)));
+
+  try {
+    const res = await fetch(`${API}/authenticate`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ audio: audioB64, image: authFaceCapture })
+    });
+    const data = await res.json();
+    showAuthResult(data);
+  } catch (e) {
+    setStatus('authMainStatus', 'Network error — is backend running?', 'error');
+  }
+
+  btn.textContent = '🔓 Authenticate Now';
+  updateAuthBtn();
+}
+
+async function submitEnroll() {
+  const name = document.getElementById('enrollName').value.trim();
+  const btn  = document.getElementById('enrollSubmitBtn');
+  btn.disabled = true; btn.textContent = '⏳ Enrolling…';
+  setStatus('enrollMainStatus', 'Processing voice model…', 'info');
+
+  // Convert all clips to base64
+  const clips64 = await Promise.all(enrollVoiceClips.map(async blob => {
+    const buf = await blob.arrayBuffer();
+    return btoa(String.fromCharCode(...new Uint8Array(buf)));
+  }));
+
+  try {
+    const res  = await fetch(`${API}/enroll/voice`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ name, audio_clips: clips64 })
+    });
+    const data = await res.json();
+    if (data.success) {
+      setStatus('enrollMainStatus', `✓ ${name} enrolled successfully!`, 'success');
+      enrollVoiceClips = []; enrollFaceCount = 0; enrollFaceName = null;
+      document.getElementById('enrollClipsList').innerHTML = '';
+      document.getElementById('faceCaptureCount').textContent = '';
+      await refreshStatus();
+    } else {
+      setStatus('enrollMainStatus', data.error, 'error');
+    }
+  } catch (e) {
+    setStatus('enrollMainStatus', 'Network error', 'error');
+  }
+
+  btn.textContent = '➕ Enroll User';
+  btn.disabled = false;
+}
+
+// ── Result overlay ────────────────────────────────────────────────────────────
+function showAuthResult(data) {
+  authResult = data;
+  const accepted = data.accepted;
+
+  document.getElementById('resIcon').textContent  = accepted ? '✅' : '❌';
+  document.getElementById('resTitle').textContent = accepted ? `Welcome, ${data.identity}!` : 'Access Denied';
+  document.getElementById('resTitle').style.color = accepted ? 'var(--success)' : 'var(--danger)';
+  document.getElementById('resSub').textContent   = data.reason;
+
+  // Score chips
+  document.getElementById('resScores').innerHTML = `
+    <div class="score-chip">
+      <div class="val" style="color:var(--accent)">${(data.fused_score*100).toFixed(0)}%</div>
+      <div class="lbl">FUSED</div>
+    </div>
+    <div class="score-chip">
+      <div class="val" style="color:var(--accent2)">${(data.voice_norm*100).toFixed(0)}%</div>
+      <div class="lbl">VOICE</div>
+    </div>
+    <div class="score-chip">
+      <div class="val" style="color:var(--warn)">${(data.face_norm*100).toFixed(0)}%</div>
+      <div class="lbl">FACE</div>
+    </div>
+  `;
+
+  const continueBtn = document.getElementById('resContinueBtn');
+  if (accepted) {
+    continueBtn.textContent = '🚀 Go to Dashboard';
+    continueBtn.onclick = () => {
+      sessionStorage.setItem('authScores', JSON.stringify(data));
+      window.location.href = `/dashboard?user=${encodeURIComponent(data.identity)}`;
+    };
+  } else {
+    continueBtn.textContent = '← Try Again';
+    continueBtn.onclick = closeResult;
+  }
+
+  document.getElementById('authResult').classList.add('show');
+  setStatus('authMainStatus', data.reason, accepted ? 'success' : 'error');
+}
+
+function closeResult() {
+  document.getElementById('authResult').classList.remove('show');
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function setStatus(id, msg, type='') {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.className   = 'status-bar ' + type;
+}
+</script>
+</body>
+</html>
